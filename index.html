@@ -4,64 +4,79 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Easy Board</title>
+<script>(function(){try{var p=localStorage.getItem('eb-theme');var d=p?p==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})()</script>
 <style>
-:root{--panel:#fff;--ink:#1d2433;--mut:#7a8194;--line:#d9d5cc;--acc:#2f5bea}
+:root{color-scheme:light;--bg:#fbfaf7;--panel:#fff;--ink:#1d2433;--mut:#7a8194;--line:#e2ded5;--acc:#2f5bea;--hover:#f1eee8;--shadow:0 6px 24px rgba(30,30,40,.10)}
+:root[data-theme=dark]{color-scheme:dark;--bg:#14161b;--panel:#1d2027;--ink:#e9ebf0;--mut:#8b93a5;--line:#2c303a;--acc:#5b82ff;--hover:#2a2e38;--shadow:0 6px 24px rgba(0,0,0,.45)}
+.theming,.theming *{transition:background-color .4s,color .4s,border-color .4s,box-shadow .4s !important}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;overflow:hidden;background:#fbfaf7}
-body{font:14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg)}
+body{font:14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.bar{position:fixed;z-index:2;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;gap:4px;padding:5px;align-items:center;box-shadow:0 4px 20px rgba(30,30,40,.10);backdrop-filter:blur(6px)}
-#tools{left:12px;top:50%;transform:translateY(-50%);flex-direction:column}
+.bar{position:fixed;z-index:2;background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;gap:4px;padding:5px;align-items:center;box-shadow:var(--shadow)}
+#tools{left:12px;top:50%;transform:translateY(-50%);flex-direction:column;gap:3px;padding:6px}
 #opts{bottom:12px;left:50%;transform:translateX(-50%);flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px)}
-#brand{top:12px;left:12px;padding:6px 12px 6px 8px;gap:8px;font-weight:700;font-size:15px;letter-spacing:.01em}
-#brand i{width:18px;height:18px;border-radius:5px;background:var(--acc);display:block;position:relative}
-#brand i::after{content:"";position:absolute;left:4px;top:4px;width:10px;height:10px;border-left:2.5px solid #fff;border-bottom:2.5px solid #fff;transform:skew(-10deg)}
-#net{top:12px;right:12px;padding:4px 4px 4px 12px;gap:8px}
-#dot{width:9px;height:9px;border-radius:50%;background:#bbb}
+#brand{top:12px;left:12px;padding:7px 14px 7px 9px;gap:9px;font-weight:700;font-size:15px;letter-spacing:.01em}
+#brand i{width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,#5b82ff,#2f5bea);display:block;position:relative}
+#brand i::after{content:"";position:absolute;left:5px;top:5px;width:10px;height:10px;border-left:2.5px solid #fff;border-bottom:2.5px solid #fff;transform:skew(-10deg)}
+#net{top:12px;right:12px;padding:4px 4px 4px 12px;gap:6px}
+#dot{width:9px;height:9px;border-radius:50%;background:#bbb;transition:background-color .3s}
 #dot.ok{background:#2f9e5a}
-button{font:inherit;color:var(--ink);background:none;border:1px solid transparent;border-radius:9px;min-width:34px;height:34px;padding:0 10px;cursor:pointer;transition:background .15s,color .15s,transform .1s}button:active{transform:scale(.95)}
-button:hover{background:#efece5}
+button{font:inherit;color:var(--ink);background:none;border:1px solid transparent;border-radius:10px;min-width:34px;height:34px;padding:0 10px;cursor:pointer;transition:background-color .15s,color .15s,transform .1s}
+button:hover{background:var(--hover)}
+button:active{transform:scale(.94)}
 button.on{background:var(--acc);color:#fff}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-#tools{gap:3px}#tools button{width:38px;height:38px;padding:0;border-radius:10px;display:grid;place-items:center}#tools svg{pointer-events:none}
-.sw{width:22px;height:22px;min-width:0;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+#tools button{width:40px;height:40px;padding:0;border-radius:11px;display:grid;place-items:center}
+#tools button.on{box-shadow:0 4px 12px rgba(47,91,234,.35)}
+#tools svg{pointer-events:none}
+.tsep{height:1px;width:24px;background:var(--line);margin:3px 0}
+#btheme{position:relative;width:36px;padding:0;overflow:hidden}
+#btheme svg{position:absolute;inset:0;margin:auto;width:20px;height:20px;pointer-events:none;transition:transform .6s cubic-bezier(.4,0,.2,1),opacity .35s}
+.sun{opacity:1;transform:rotate(0) scale(1)}
+.moon{opacity:0;transform:rotate(90deg) scale(.3)}
+[data-theme=dark] .sun{opacity:0;transform:rotate(-90deg) scale(.3)}
+[data-theme=dark] .moon{opacity:1;transform:rotate(0) scale(1)}
+.sw{width:22px;height:22px;min-width:0;padding:0;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
+.sw:hover{transform:scale(1.12)}
 .sw.on{box-shadow:0 0 0 2px var(--ink)}
 input[type=color]{width:30px;height:30px;border:0;padding:0;background:none;cursor:pointer}
 input[type=range]{width:90px;accent-color:var(--acc)}
+input[type=text]{background:var(--panel);color:var(--ink)}
 .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
-#shp{bottom:72px;left:50%;transform:translateX(-50%);flex-wrap:wrap;width:min(480px,calc(100% - 24px));padding:10px;gap:8px;display:none}
-#shin{flex:1;min-width:170px;height:38px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit}
+#shp{left:70px;top:50%;transform:translateY(-50%);flex-wrap:wrap;width:min(400px,calc(100% - 90px));padding:12px;gap:8px;display:none}
+#shin{flex:1;min-width:150px;height:38px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit}
 #chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}
 .chip{height:28px;min-width:0;font-size:12.5px;border:1px solid var(--line);border-radius:14px;padding:0 11px}
 .txt{position:fixed;z-index:3;border:1px dashed var(--acc);background:transparent;outline:none;resize:none;font-family:system-ui,sans-serif;line-height:1.25;min-width:120px;min-height:1.4em;padding:0;margin:0;overflow:hidden;white-space:pre}
 .ov{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px}
-#home{background:linear-gradient(#e7e3da 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,#e7e3da 1px,transparent 1px) 0 0/20px 20px,#fbfaf7}
-#share{background:rgba(29,36,51,.35);z-index:11;display:none}
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px;width:100%;max-width:400px;box-shadow:0 8px 30px rgba(30,30,40,.12);display:flex;flex-direction:column;gap:12px}
-.card h1{margin:0;font-size:26px;display:flex;align-items:center;gap:10px}
-.card h1 i{width:28px;height:28px;border-radius:8px;background:var(--acc);display:block}
-.card p{margin:0;color:var(--mut)}
-.card input[type=text]{height:42px;border:1px solid var(--line);border-radius:8px;padding:0 12px;font:inherit;width:100%}
-.card button{height:44px;border:1px solid var(--line);border-radius:8px}
-.card .primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
-.card .primary:hover{background:#2449c4}
+#home{background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/22px 22px,var(--bg)}
+#share{background:rgba(10,12,18,.45);z-index:11;display:none;backdrop-filter:blur(3px)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:30px;width:100%;max-width:410px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.card h1{margin:0;font-size:28px;display:flex;align-items:center;gap:11px}
+.card h1 i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#5b82ff,#2f5bea);display:block}
+.card p{margin:0;color:var(--mut);line-height:1.45}
+.card input[type=text]{height:44px;border:1px solid var(--line);border-radius:11px;padding:0 13px;font:inherit;width:100%}
+.card button{height:46px;border:1px solid var(--line);border-radius:11px}
+.card .primary{background:linear-gradient(135deg,#4a74ff,#2f5bea);color:#fff;border-color:transparent;font-weight:600;box-shadow:0 6px 16px rgba(47,91,234,.35)}
+.card .primary:hover{filter:brightness(1.07)}
 .or{text-align:center;color:var(--mut);font-size:13px}
-#msg{color:#c0392b;min-height:1.2em;font-size:13px}
-#toast{position:fixed;bottom:74px;left:50%;transform:translate(-50%,10px);background:var(--ink);color:#fff;padding:9px 16px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;z-index:20;max-width:90%;text-align:center}
+#msg{color:#e0564a;min-height:1.2em;font-size:13px}
+#toast{position:fixed;bottom:74px;left:50%;transform:translate(-50%,10px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:20;max-width:90%;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div class="bar" id="brand"><i></i>Easy Board</div>
-<div class="bar" id="net"><span id="dot"></span><span id="cnt">Онлайн: 1</span><button id="bshare">Поділитися</button></div>
+<div class="bar" id="net"><span id="dot"></span><span id="cnt">Онлайн: 1</span><button id="btheme" title="Тема: світла / темна (за замовчуванням як у системі)" aria-label="Змінити тему"><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button>
+  <button id="bshare">Поділитися</button></div>
 <div class="bar" id="tools"></div>
 <div class="bar" id="opts">
   <span id="sws" style="display:flex;gap:6px;align-items:center;padding:0 4px"></span>
   <input type="color" id="col" title="Свій колір" value="#1d2433">
   <input type="range" id="size" min="1" max="14" value="3" title="Товщина">
   <span class="sep"></span>
-  <button id="bshape" title="Створити фігуру за назвою">Фігура…</button>
   <button id="bfill" title="Заливка фігур">Заливка</button>
   <button id="bgrid" class="on" title="Сітка (G)">Сітка</button>
   <button id="bsnap" title="Прив'язка фігур до сітки">Прив'язка</button>
@@ -118,10 +133,12 @@ const TOOLS = [
   ['tri','<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l8 14H4z"/></svg>','Трикутник (U)'],
   ['text','<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>','Текст (T)']];
 const KEYS = {KeyV:'select',KeyH:'hand',KeyP:'pen',KeyE:'eraser',KeyL:'line',KeyA:'arrow',KeyR:'rect',KeyO:'ell',KeyU:'tri',KeyT:'text'};
+const INK = PAL[0];
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 let objs = [], hist = [], fut = [], view = {x:0,y:0,z:1}, tv = {x:0,y:0,z:1};
 let tool = 'pen', color = PAL[0], size = 3, fillOn = false, grid = true, snapOn = false;
+let themeT = document.documentElement.dataset.theme === 'dark' ? 1 : 0, themeGoal = themeT, themePref = null;
 let sel = null, cur = null, drag = null, space = false, last = [0,0], ta = null, saveT, need = true;
 /* мережа */
 let peer = null, conns = [], boardId = null, isHost = false, myId = '', remote = {}, retry = 0, lastNet = 0, lc = 0;
@@ -264,8 +281,11 @@ function resize(o, x, y){
 }
 
 /* ---------- малювання ---------- */
+const hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const A = hx(a), B = hx(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')'; };
+const col = x => x === INK ? mix('#1d2433', '#eceef3', themeT) : x;
 function drawObj(c, o){
-  c.strokeStyle = c.fillStyle = o.c || '#000'; c.lineWidth = o.w; c.lineCap = c.lineJoin = 'round';
+  c.strokeStyle = c.fillStyle = col(o.c || '#000'); c.lineWidth = o.w; c.lineCap = c.lineJoin = 'round';
   switch (o.t){
     case 'pen': {
       const p = o.pts; c.beginPath(); c.moveTo(p[0][0], p[0][1]);
@@ -311,14 +331,14 @@ function drawGrid(c, v, W, H){
   const j0 = Math.floor(-v.y / v.z / s), j1 = Math.ceil((H - v.y) / v.z / s);
   c.lineWidth = 1;
   for (const major of [false, true]){
-    c.strokeStyle = major ? '#cfc9bb' : '#e7e3da'; c.beginPath();
+    c.strokeStyle = major ? mix('#cfc9bb', '#343a46', themeT) : mix('#e7e3da', '#23272f', themeT); c.beginPath();
     for (let k = k0; k <= k1; k++) if ((k % 5 === 0) === major){ const x = Math.round(k*s*v.z + v.x) + .5; c.moveTo(x, 0); c.lineTo(x, H); }
     for (let j = j0; j <= j1; j++) if ((j % 5 === 0) === major){ const y = Math.round(j*s*v.z + v.y) + .5; c.moveTo(0, y); c.lineTo(W, y); }
     c.stroke();
   }
 }
 function render(c, v, W, H, g, live){
-  c.fillStyle = '#fbfaf7'; c.fillRect(0, 0, W, H);
+  c.fillStyle = mix('#fbfaf7', '#14161b', themeT); c.fillRect(0, 0, W, H);
   if (g) drawGrid(c, v, W, H);
   c.save(); c.translate(v.x, v.y); c.scale(v.z, v.z);
   const x0 = -v.x / v.z, y0 = -v.y / v.z, x1 = (W - v.x) / v.z, y1 = (H - v.y) / v.z;
@@ -370,6 +390,8 @@ function flush(){
 }
 function frame(){
   stepDrag();
+  if (Math.abs(themeGoal - themeT) > .003){ themeT += (themeGoal - themeT) * .14; need = true; }
+  else if (themeT !== themeGoal){ themeT = themeGoal; need = true; }
   const near = (a, b, e) => Math.abs(a - b) < e;
   if (!near(tv.z, view.z, .0005) || !near(tv.x, view.x, .05) || !near(tv.y, view.y, .05)){
     view.z += (tv.z - view.z) * .3; view.x += (tv.x - view.x) * .3; view.y += (tv.y - view.y) * .3; need = true;
@@ -398,7 +420,7 @@ function setCursor(){
 }
 function setTool(t){
   closeText(); tool = t; if (t !== 'select') sel = null;
-  document.querySelectorAll('#tools button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('#tools button[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   setCursor(); dirty();
 }
 cv.addEventListener('pointerdown', e => {
@@ -461,7 +483,7 @@ cv.addEventListener('wheel', e => {
 function openText(x, y){
   const t = document.createElement('textarea'), fs = 12 + size * 4;
   t.className = 'txt';
-  t.style.cssText = `left:${x*view.z+view.x}px;top:${y*view.z+view.y}px;font-size:${fs*view.z}px;color:${color}`;
+  t.style.cssText = `left:${x*view.z+view.x}px;top:${y*view.z+view.y}px;font-size:${fs*view.z}px;color:${color === INK ? 'var(--ink)' : color}`;
   document.body.append(t); ta = {t, x, y, fs, c:color};
   t.addEventListener('blur', closeText);
   t.addEventListener('input', () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; t.style.width = Math.max(120, t.scrollWidth) + 'px'; });
@@ -523,6 +545,12 @@ TOOLS.forEach(([id, ic, tip]) => {
   const b = document.createElement('button'); b.innerHTML = ic; b.title = tip; b.dataset.t = id;
   b.onclick = () => setTool(id); tb.append(b);
 });
+{
+  const sp = document.createElement('div'); sp.className = 'tsep'; tb.append(sp);
+  const sb = document.createElement('button'); sb.id = 'bshape'; sb.title = 'Фігура за назвою';
+  sb.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="4"/><rect x="12" y="12" width="8" height="8" rx="1"/><path d="M4 20l3-5 3 5z"/></svg>';
+  tb.append(sb);
+}
 function applySel(k, v){
   if (!sel || !(k in sel)) return;
   const b = cl(sel); sel[k] = v; commit([{id:sel.id, b, a:sel}]); bc(sel, false); changed();
@@ -533,7 +561,7 @@ function setColor(c){
   if (sel && sel.c) applySel('c', c);
 }
 PAL.forEach(c => {
-  const b = document.createElement('button'); b.className = 'sw'; b.dataset.c = c; b.style.background = c; b.title = c;
+  const b = document.createElement('button'); b.className = 'sw'; b.dataset.c = c; b.style.background = c === INK ? 'var(--ink)' : c; b.title = c;
   b.onclick = () => setColor(c); $('#sws').append(b);
 });
 $('#col').oninput = e => setColor(e.target.value);
@@ -559,7 +587,7 @@ $('#bpng').onclick = () => {
   const w = x1 - x0, h = y1 - y0, s = Math.min(2, 4096 / Math.max(w, h));
   const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
   const g = c.getContext('2d'); g.scale(s, s);
-  render(g, {x:-x0, y:-y0, z:1}, w, h, false, false);
+  const tt = themeT; themeT = 0; render(g, {x:-x0, y:-y0, z:1}, w, h, false, false); themeT = tt;
   c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'easy-board.png'; a.click(); });
 };
 
@@ -599,7 +627,7 @@ function shapeFor(raw){
   return null;
 }
 const EXAMPLES = ['трапеція','ромб','паралелограм','зірка','зірка 6','серце','хрест','стрілка','шестикутник','8-кутник','блискавка','будинок','галочка'];
-function hideShp(){ $('#shp').style.display = 'none'; }
+function hideShp(){ $('#shp').style.display = 'none'; const b = $('#bshape'); if (b) b.classList.remove('on'); }
 function addShape(name){
   const r = shapeFor(name);
   if (!r){ toast('Не знаю фігури «' + name + '». Спробуйте: трапеція, ромб, зірка, серце…'); return; }
@@ -612,10 +640,27 @@ function addShape(name){
 EXAMPLES.forEach(t => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = t; b.onclick = () => addShape(t); $('#chips').append(b); });
 $('#bshape').onclick = () => {
   const el = $('#shp'), open = el.style.display === 'flex';
-  el.style.display = open ? 'none' : 'flex'; if (!open) setTimeout(() => $('#shin').focus(), 0);
+  el.style.display = open ? 'none' : 'flex'; $('#bshape').classList.toggle('on', !open); if (!open) setTimeout(() => $('#shin').focus(), 0);
 };
 $('#shadd').onclick = () => addShape($('#shin').value);
 $('#shin').addEventListener('keydown', e => { if (e.key === 'Enter') addShape(e.target.value); else if (e.key === 'Escape') hideShp(); });
+
+/* ---------- тема: сонце / місяць, за замовчуванням як у системі ---------- */
+const mq = matchMedia('(prefers-color-scheme: dark)');
+try { themePref = localStorage.getItem('eb-theme'); } catch (e) {}
+function setTheme(animate){
+  const isDark = themePref ? themePref === 'dark' : mq.matches, root = document.documentElement;
+  if (animate){ root.classList.add('theming'); clearTimeout(setTheme.t); setTheme.t = setTimeout(() => root.classList.remove('theming'), 500); }
+  root.dataset.theme = isDark ? 'dark' : 'light'; themeGoal = isDark ? 1 : 0;
+  if (!animate) themeT = themeGoal; dirty();
+}
+$('#btheme').onclick = () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  themePref = next === (mq.matches ? 'dark' : 'light') ? null : next;   /* збіглося із системною — знову «авто» */
+  try { themePref ? localStorage.setItem('eb-theme', themePref) : localStorage.removeItem('eb-theme'); } catch (e) {}
+  setTheme(true);
+};
+mq.addEventListener('change', () => { if (!themePref) setTheme(true); });
 
 /* ---------- старт ---------- */
 setColor(color); setTool('pen'); requestAnimationFrame(frame);
