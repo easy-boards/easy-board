@@ -82,7 +82,7 @@ input[type=range]{width:90px;accent-color:var(--acc)}
 <div class="ov" id="share">
   <div class="card">
     <h1 style="font-size:20px">Посилання на дошку</h1>
-    <p>Надішліть його тим, хто має малювати разом з вами. Власник дошки має тримати цю вкладку відкритою.</p>
+    <p>Надішліть його тим, хто має малювати разом з вами. Дошка зберігається назавжди, посилання працюватиме завжди.</p>
     <input type="text" id="lnk" readonly>
     <button class="primary" id="bcopy">Копіювати</button>
     <button id="bdone">Готово</button>
@@ -90,7 +90,8 @@ input[type=range]{width:90px;accent-color:var(--acc)}
 </div>
 <div id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const cv = $('#c'), ctx = cv.getContext('2d', {alpha:false, desynchronized:true});
@@ -130,66 +131,65 @@ function doUndo(){ const h = hist.pop(); if (!h) return; fut.push(h); h.slice().
 function doRedo(){ const h = fut.pop(); if (!h) return; hist.push(h); h.forEach(e => apply(e.id, e.a)); }
 const bc = (o, full) => net({k:'set', id:o.id, o:wire(o, full)});
 
-/* ---------- мережа (PeerJS, зірка: власник дошки ретранслює) ---------- */
-function net(m, except){ for (const c of conns) if (c !== except && c.open) c.send(m); }
-function setN(n){ $('#cnt').textContent = 'Онлайн: ' + n; }
-function count(){ const n = conns.length + 1; setN(n); net({k:'n', n}); }
-function onMsg(m, from){
-  if (m.k === 'sync'){ objs = []; hist = []; fut = []; sel = null; m.objs.forEach(o => put(o.id, o)); }
-  else if (m.k === 'set'){ put(m.id, m.o); if (isHost){ net(m, from); changed(); } }
-  else if (m.k === 'cur'){ remote[m.p] = {x:m.x, y:m.y, t:Date.now()}; dirty(); if (isHost) net(m, from); }
-  else if (m.k === 'n') setN(m.n);
+/* ---------- мережа: Firebase Realtime Database (дошка зберігається назавжди) ---------- */
+/* ВСТАВТЕ СЮДИ СВОЇ НАЛАШТУВАННЯ З FIREBASE (див. інструкцію) */
+const FIREBASE_CONFIG = {
+  databaseURL: "https://easy-board-5c40f-default-rtdb.firebaseio.com",
+  projectId: "easy-board-5c40f"
+  // Якщо дошка не підключається, додайте сюди apiKey і appId з Firebase: Project settings → Your apps
+};
+let fb = null;
+const R = p => fb.ref('boards/' + boardId + (p ? '/' + p : ''));
+function net(m){
+  if (!fb || !boardId) return;
+  if (m.k === 'set'){
+    const r = R('objs/' + m.id);
+    if (!m.o) r.remove(); else if (m.o.t === 'img' && !m.o.src) r.update(m.o); else r.set(m.o);
+  } else if (m.k === 'cur') R('cur/' + myId).set({x:m.x, y:m.y});
 }
-function sendCur(x, y){ const t = performance.now(); if (t - lc < 50 || !conns.length) return; lc = t; net({k:'cur', p:myId, x, y}); }
-function killPeer(){ try { peer && peer.destroy(); } catch (e) {} peer = null; conns = []; }
-function showHome(msg){ killPeer(); $('#msg').textContent = msg || ''; $('#home').style.display = 'flex'; $('#share').style.display = 'none'; }
-function enter(){ $('#home').style.display = 'none'; $('#dot').classList.add('ok'); toast('Ctrl+V — вставити скріншот'); }
+function sendCur(x, y){ const t = performance.now(); if (t - lc < 80 || !fb || !boardId) return; lc = t; net({k:'cur', x, y}); }
+function setN(n){ $('#cnt').textContent = 'Онлайн: ' + n; }
+function showHome(msg){ $('#msg').textContent = msg || ''; $('#home').style.display = 'flex'; $('#share').style.display = 'none'; }
 function linkFor(code){ return location.href.split('#')[0] + '#' + code; }
-function netErr(e){ if (e.type === 'peer-unavailable') showHome('Дошку не знайдено. Власник має відкрити її на своєму пристрої.'); else if (!$('#home').style.display || $('#home').style.display === 'none') toast('Проблема зв’язку: ' + e.type); else showHome('Немає зв’язку із сервером (' + e.type + ')'); }
-
-function startHost(code, fresh){
-  if (typeof Peer === 'undefined') return showHome('Не вдалося завантажити PeerJS. Перевірте інтернет.');
-  killPeer(); boardId = code;
-  peer = new Peer('eb-' + code);
-  peer.on('open', id => {
-    myId = id; isHost = true; localStorage.setItem('eb-host-' + code, '1'); retry = 0;
-    if (!fresh) loadBoard();
-    location.hash = code; enter(); setN(1);
-    if (fresh) showShare();
+function showShare(){ $('#lnk').value = linkFor(boardId); $('#share').style.display = 'flex'; }
+function initFb(){
+  if (fb) return true;
+  if (typeof firebase === 'undefined'){ showHome('Не вдалося завантажити Firebase. Перевірте інтернет.'); return false; }
+  if (!FIREBASE_CONFIG.databaseURL){ showHome('Спочатку вставте налаштування Firebase у файл index.html.'); return false; }
+  try { firebase.initializeApp(FIREBASE_CONFIG); fb = firebase.database(); } catch (e) { showHome('Помилка Firebase: ' + e.message); return false; }
+  return true;
+}
+function openBoard(code){
+  boardId = code; objs = []; hist = []; fut = []; sel = null; remote = {}; myId = uid(); dirty();
+  const o = R('objs');
+  const on = s => put(s.key, {...s.val(), id:s.key});
+  o.on('child_added', on); o.on('child_changed', on); o.on('child_removed', s => put(s.key, null));
+  fb.ref('.info/connected').on('value', s => {
+    const ok = s.val() === true; $('#dot').classList.toggle('ok', ok);
+    if (ok){ R('presence/' + myId).onDisconnect().remove(); R('presence/' + myId).set(true); R('cur/' + myId).onDisconnect().remove(); }
   });
-  peer.on('connection', c => {
-    c.on('open', () => { conns.push(c); c.send({k:'sync', objs:objs.map(o => wire(o))}); count(); toast('До дошки приєднався учасник'); });
-    c.on('data', m => onMsg(m, c));
-    c.on('close', () => { conns = conns.filter(x => x !== c); count(); });
-  });
-  peer.on('error', e => {
-    if (e.type === 'unavailable-id'){
-      if (fresh) return startHost(uid() + uid().slice(0, 2), true);
-      if (retry++ < 4) return setTimeout(() => startHost(code, false), 1500);
-      return joinBoard(code);
-    }
-    netErr(e);
-  });
+  R('presence').on('value', s => setN(Math.max(1, s.numChildren())));
+  const rc = s => { if (s.key !== myId){ remote[s.key] = {x:s.val().x, y:s.val().y, t:Date.now()}; dirty(); } };
+  R('cur').on('child_added', rc); R('cur').on('child_changed', rc);
+  R('cur').on('child_removed', s => { delete remote[s.key]; dirty(); });
+  location.hash = code; $('#home').style.display = 'none'; toast('Ctrl+V — вставити скріншот');
+}
+function createBoard(){
+  if (!initFb()) return;
+  const code = uid() + uid().slice(0, 2); boardId = code;
+  R('meta').set({created:Date.now()}).then(() => { openBoard(code); showShare(); })
+    .catch(e => showHome('Не вдалося створити дошку: ' + e.message));
 }
 function joinBoard(code){
-  if (typeof Peer === 'undefined') return showHome('Не вдалося завантажити PeerJS. Перевірте інтернет.');
-  killPeer(); boardId = code; isHost = false; $('#msg').textContent = 'Підключення…'; $('#home').style.display = 'flex';
-  peer = new Peer();
-  peer.on('open', id => {
-    myId = id;
-    const c = peer.connect('eb-' + code, {reliable:true});
-    c.on('open', () => { conns = [c]; location.hash = code; enter(); });
-    c.on('data', m => onMsg(m, c));
-    c.on('close', () => { $('#dot').classList.remove('ok'); toast('Зв’язок втрачено, перепідключення…'); setTimeout(() => joinBoard(code), 3000); });
-  });
-  peer.on('error', netErr);
+  if (!initFb()) return;
+  boardId = code; $('#msg').textContent = 'Підключення…'; $('#home').style.display = 'flex';
+  R('meta').once('value').then(s => { if (s.exists()) openBoard(code); else showHome('Дошку не знайдено. Перевірте посилання.'); })
+    .catch(e => showHome('Немає доступу до бази: ' + e.message));
 }
-function createBoard(){ startHost(uid() + uid().slice(0, 2), true); }
-function showShare(){ $('#lnk').value = linkFor(boardId); $('#share').style.display = 'flex'; }
 $('#bcreate').onclick = createBoard;
 $('#bjoin').onclick = () => {
   const v = $('#jin').value.trim(), m = v.match(/#([a-z0-9]{6,})/i) || v.match(/^([a-z0-9]{6,})$/i);
-  if (!m) { $('#msg').textContent = 'Вставте посилання на дошку, яке вам надіслали.'; return; }
+  if (!m){ $('#msg').textContent = 'Вставте посилання на дошку, яке вам надіслали.'; return; }
   joinBoard(m[1].toLowerCase());
 };
 $('#jin').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bjoin').click(); });
@@ -200,17 +200,7 @@ $('#bcopy').onclick = async () => {
   try { await navigator.clipboard.writeText(v); } catch (e) { $('#lnk').select(); document.execCommand('copy'); }
   toast('Посилання скопійовано');
 };
-
-/* ---------- збереження (власник дошки) ---------- */
-function save(){
-  if (!isHost || !boardId) return;
-  const k = 'eb-board-' + boardId;
-  try { localStorage.setItem(k, JSON.stringify({objs:objs.map(o => wire(o)), grid})); }
-  catch (e) { try { localStorage.setItem(k, JSON.stringify({objs:objs.filter(o => o.t !== 'img').map(o => wire(o)), grid})); } catch (e2) {} }
-}
-function loadBoard(){
-  try { const d = JSON.parse(localStorage.getItem('eb-board-' + boardId)); if (d){ objs = []; d.objs.forEach(o => put(o.id, o)); grid = d.grid !== false; $('#bgrid').classList.toggle('on', grid); } } catch (e) {}
-}
+function save(){}  /* усе й так зберігається в базі */
 
 /* ---------- геометрія ---------- */
 function bbox(o){
@@ -529,7 +519,7 @@ $('#bpng').onclick = () => {
 setColor(color); setTool('pen'); requestAnimationFrame(frame);
 const code = location.hash.slice(1).toLowerCase();
 if (/^[a-z0-9]{6,}$/.test(code)){
-  if (localStorage.getItem('eb-host-' + code)) startHost(code, false); else joinBoard(code);
+  joinBoard(code);
 }
 </script>
 </body>
