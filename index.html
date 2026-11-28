@@ -29,6 +29,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 input[type=color]{width:30px;height:30px;border:0;padding:0;background:none;cursor:pointer}
 input[type=range]{width:90px;accent-color:var(--acc)}
 .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+#shp{bottom:72px;left:50%;transform:translateX(-50%);flex-wrap:wrap;width:min(480px,calc(100% - 24px));padding:10px;gap:8px;display:none}
+#shin{flex:1;min-width:170px;height:38px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit}
+#chips{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.chip{height:28px;min-width:0;font-size:12.5px;border:1px solid var(--line);border-radius:14px;padding:0 11px}
 .txt{position:fixed;z-index:3;border:1px dashed var(--acc);background:transparent;outline:none;resize:none;font-family:system-ui,sans-serif;line-height:1.25;min-width:120px;min-height:1.4em;padding:0;margin:0;overflow:hidden;white-space:pre}
 .ov{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px}
 #home{background:linear-gradient(#e7e3da 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,#e7e3da 1px,transparent 1px) 0 0/20px 20px,#fbfaf7}
@@ -57,6 +61,7 @@ input[type=range]{width:90px;accent-color:var(--acc)}
   <input type="color" id="col" title="Свій колір" value="#1d2433">
   <input type="range" id="size" min="1" max="14" value="3" title="Товщина">
   <span class="sep"></span>
+  <button id="bshape" title="Створити фігуру за назвою">Фігура…</button>
   <button id="bfill" title="Заливка фігур">Заливка</button>
   <button id="bgrid" class="on" title="Сітка (G)">Сітка</button>
   <button id="bsnap" title="Прив'язка фігур до сітки">Прив'язка</button>
@@ -68,6 +73,11 @@ input[type=range]{width:90px;accent-color:var(--acc)}
   <button id="zoom" title="Масштаб 100%">100%</button>
 </div>
 
+<div class="bar" id="shp">
+  <input type="text" id="shin" placeholder="Назва фігури: трапеція, зірка, серце…" autocomplete="off">
+  <button id="shadd" class="on">Додати</button>
+  <div id="chips"></div>
+</div>
 <div class="ov" id="home">
   <div class="card">
     <h1><i></i>Easy Board</h1>
@@ -276,9 +286,14 @@ function drawObj(c, o){
       }
       break;
     }
-    case 'rect': case 'ell': case 'tri': {
+    case 'rect': case 'ell': case 'tri': case 'poly': {
       c.beginPath();
       if (o.t === 'tri'){ const l = Math.min(o.x1,o.x2), r = Math.max(o.x1,o.x2), t = Math.min(o.y1,o.y2), u = Math.max(o.y1,o.y2); c.moveTo((l+r)/2, t); c.lineTo(r, u); c.lineTo(l, u); c.closePath(); }
+      else if (o.t === 'poly'){
+        const l = Math.min(o.x1,o.x2), t = Math.min(o.y1,o.y2), w = Math.abs(o.x2-o.x1), h = Math.abs(o.y2-o.y1);
+        o.pp.forEach((q, i) => i ? c.lineTo(l + q[0]*w, t + q[1]*h) : c.moveTo(l + q[0]*w, t + q[1]*h));
+        if (o.cl !== false) c.closePath();
+      }
       else if (o.t === 'rect') c.rect(Math.min(o.x1,o.x2), Math.min(o.y1,o.y2), Math.abs(o.x2-o.x1), Math.abs(o.y2-o.y1));
       else c.ellipse((o.x1+o.x2)/2, (o.y1+o.y2)/2, Math.abs(o.x2-o.x1)/2, Math.abs(o.y2-o.y1)/2, 0, 0, 7);
       if (o.f){ c.globalAlpha = .18; c.fill(); c.globalAlpha = 1; }
@@ -387,7 +402,7 @@ function setTool(t){
   setCursor(); dirty();
 }
 cv.addEventListener('pointerdown', e => {
-  e.preventDefault(); cv.setPointerCapture(e.pointerId); closeText();
+  e.preventDefault(); cv.setPointerCapture(e.pointerId); closeText(); hideShp();
   if (e.button === 1 || tool === 'hand' || space){ drag = {k:'pan', x:e.clientX, y:e.clientY, vx:view.x, vy:view.y}; setCursor(); return; }
   if (e.button !== 0) return;
   const [x, y] = P(e); last = [x, y];
@@ -547,6 +562,60 @@ $('#bpng').onclick = () => {
   render(g, {x:-x0, y:-y0, z:1}, w, h, false, false);
   c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'easy-board.png'; a.click(); });
 };
+
+/* ---------- фігури за назвою ---------- */
+const r4 = v => Math.round(v * 1e4) / 1e4;
+function fit(p){
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+  p.forEach(([x, y]) => { a = Math.min(a,x); c = Math.max(c,x); b = Math.min(b,y); d = Math.max(d,y); });
+  const w = c - a, h = d - b;
+  return {pp:p.map(([x, y]) => [r4((x-a)/w), r4((y-b)/h)]), ar:w / h};
+}
+const regPoly = n => Array.from({length:n}, (_, i) => { const a = -Math.PI/2 + i*2*Math.PI/n; return [Math.cos(a), Math.sin(a)]; });
+const starPts = (n, k = .4) => Array.from({length:n*2}, (_, i) => { const a = -Math.PI/2 + i*Math.PI/n, r = i % 2 ? k : 1; return [r*Math.cos(a), r*Math.sin(a)]; });
+const heartPts = () => Array.from({length:72}, (_, i) => { const t = i / 72 * 2 * Math.PI; return [16*Math.sin(t)**3, -(13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t))]; });
+const circPts = () => Array.from({length:64}, (_, i) => { const t = i / 64 * 2 * Math.PI; return [Math.cos(t), Math.sin(t)]; });
+const NAMED_N = [[/трикутн|треугольн|triang/,3],[/чотирикутн|quad/,4],[/п.?ятикутн|пентагон|pentagon/,5],[/шестикутн|гексагон|hexagon/,6],[/семикутн|гептагон|heptagon/,7],[/восьмикутн|октагон|octagon/,8],[/дев.?ятикутн|nonagon/,9],[/десятикутн|decagon/,10]];
+function shapeFor(raw){
+  const n = raw.toLowerCase().replace(/[’'`ʼ]/g, '').trim(); if (!n) return null;
+  const m = n.match(/\d+/), N = m ? Math.max(3, Math.min(24, +m[0])) : 0, has = re => re.test(n);
+  if (has(/прямокутн|прямоугольн|right/) && has(/трикутн|треугольн|triang/)) return {pp:[[0,0],[0,1],[1,1]], ar:1};
+  if (has(/трапец|trapez/)) return {pp:[[.2,0],[.8,0],[1,1],[0,1]], ar:1.5};
+  if (has(/ромб|diamond|rhomb/)) return {pp:[[.5,0],[1,.5],[.5,1],[0,.5]], ar:1};
+  if (has(/паралелограм|параллелограмм|parallelogram/)) return {pp:[[.25,0],[1,0],[.75,1],[0,1]], ar:1.5};
+  if (has(/зірк|звезд|star/)) return fit(starPts(N || 5));
+  if (has(/серц|сердц|heart/)) return fit(heartPts());
+  if (has(/хрест|крест|plus|cross/)) return {pp:[[.33,0],[.67,0],[.67,.33],[1,.33],[1,.67],[.67,.67],[.67,1],[.33,1],[.33,.67],[0,.67],[0,.33],[.33,.33]], ar:1};
+  if (has(/стрілк|стрелк|arrow/)) return {pp:[[0,.35],[.6,.35],[.6,.1],[1,.5],[.6,.9],[.6,.65],[0,.65]], ar:1.6};
+  if (has(/коло|круг|circle|овал|еліпс|эллипс|ellipse/)) return fit(circPts());
+  if (has(/будин|будинок|дім|дом|house/)) return {pp:[[0,.45],[.5,0],[1,.45],[.85,.45],[.85,1],[.15,1],[.15,.45]], ar:1.1};
+  if (has(/блискавк|молни|lightning|bolt/)) return {pp:[[.6,0],[.2,.55],[.48,.55],[.38,1],[.8,.4],[.52,.4],[.7,0]], ar:.7};
+  if (has(/галочк|check|tick/)) return {pp:[[0,.55],[.35,.9],[1,.1]], ar:1.2, cl:false};
+  if (has(/шеврон|chevron/)) return {pp:[[0,0],[.6,0],[1,.5],[.6,1],[0,1],[.4,.5]], ar:1};
+  for (const [re, k] of NAMED_N) if (has(re)) return fit(regPoly(k));
+  if (has(/квадрат|square/)) return {pp:[[0,0],[1,0],[1,1],[0,1]], ar:1};
+  if (has(/прямокутник|прямоугольник|rectangle/)) return {pp:[[0,0],[1,0],[1,1],[0,1]], ar:1.5};
+  if (N && has(/кутник|угольник|gon|angle/)) return fit(regPoly(N));
+  return null;
+}
+const EXAMPLES = ['трапеція','ромб','паралелограм','зірка','зірка 6','серце','хрест','стрілка','шестикутник','8-кутник','блискавка','будинок','галочка'];
+function hideShp(){ $('#shp').style.display = 'none'; }
+function addShape(name){
+  const r = shapeFor(name);
+  if (!r){ toast('Не знаю фігури «' + name + '». Спробуйте: трапеція, ромб, зірка, серце…'); return; }
+  const base = Math.min(innerWidth, innerHeight) * .3 / view.z, w = base * Math.min(r.ar, 2), h = w / r.ar;
+  const cx = (innerWidth/2 - view.x) / view.z, cy = (innerHeight/2 - view.y) / view.z;
+  const o = {id:uid(), t:'poly', x1:cx - w/2, y1:cy - h/2, x2:cx + w/2, y2:cy + h/2, pp:r.pp, cl:r.cl !== false, c:color, w:size, f:fillOn && r.cl !== false};
+  put(o.id, o); commit([{id:o.id, b:null, a:o}]); bc(o, true);
+  setTool('select'); sel = o; hideShp(); $('#shin').value = ''; changed();
+}
+EXAMPLES.forEach(t => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = t; b.onclick = () => addShape(t); $('#chips').append(b); });
+$('#bshape').onclick = () => {
+  const el = $('#shp'), open = el.style.display === 'flex';
+  el.style.display = open ? 'none' : 'flex'; if (!open) setTimeout(() => $('#shin').focus(), 0);
+};
+$('#shadd').onclick = () => addShape($('#shin').value);
+$('#shin').addEventListener('keydown', e => { if (e.key === 'Enter') addShape(e.target.value); else if (e.key === 'Escape') hideShp(); });
 
 /* ---------- старт ---------- */
 setColor(color); setTool('pen'); requestAnimationFrame(frame);
